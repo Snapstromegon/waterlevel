@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waterlevel</title>
+  </head>
+  <body>
+    <button id="start_calibration" onclick="calibrate()">Calibrate</button>
+    <input type="number" id="total" value="150" />
+    <canvas id="myChart"></canvas>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+      class Simulator {
+        constructor(sensorJitter, maxValue, totalFillTime, fillParts = []) {
+          this.sensorJitter = sensorJitter;
+          this.waterLevel = 0;
+          this.maxValue = maxValue;
+          this.initial0 = 10 + Math.random() * 20;
+          this.totalFillTime = totalFillTime;
+          this.fillParts = [0, ...fillParts, 1];
+          this.fillRatio = 0;
+        }
+
+        step(seconds) {
+          if (seconds >= this.totalFillTime) {
+            this.fillRatio = 1;
+            return;
+          }
+          if (this.initial0 > seconds) {
+            this.fillRatio = 0;
+            return;
+          }
+          let partIndex = Math.floor(
+            (seconds / this.totalFillTime) * (this.fillParts.length - 1)
+          );
+          const partStart = this.fillParts[partIndex];
+          const partEnd = this.fillParts[partIndex + 1];
+          const partDuration = this.totalFillTime / (this.fillParts.length - 1);
+          const timeInPart =
+            (seconds - partIndex * partDuration) / partDuration;
+          const partProgress = (partEnd - partStart) * timeInPart;
+          const overallProgress = partStart + partProgress;
+          this.fillRatio = overallProgress;
+        }
+
+        readSensor() {
+          const noise = Math.random() * this.sensorJitter;
+          return this.fillRatio * this.maxValue + noise;
+        }
+      }
+    </script>
+
+    <script src="thisShouldBeC.js"></script>
+
+    <script>
+      const ctx = document.getElementById("myChart");
+      const total = document.getElementById("total");
+
+      let sim = new Simulator(2, 100, 900, [0.2, 0.3, 0.9]);
+
+      let totalMs = 0;
+      const sleep = (ms) => {
+        totalMs += ms;
+        sim.step(totalMs / 1000);
+      };
+      const readSensor = () => {
+        return sim.readSensor();
+      };
+
+      calibrate();
+
+      let measurements = [];
+
+      for (let i = 0; i <= 100; i++) {
+        measurements.push(lookup(sim.maxValue * (i / 100)));
+      }
+
+      // measurements = depthLookupTable;
+
+      console.log("Measurements:", measurements);
+
+      let chart;
+
+      const render = () => {
+        if (chart) {
+          chart.destroy();
+        }
+        const data = {
+          labels: measurements.map((_, i) => i),
+          datasets: [
+            {
+              label: "My First Dataset",
+              data: measurements,
+              fill: false,
+              borderColor: "rgb(75, 192, 192)",
+              tension: 0.1,
+            },
+          ],
+        };
+        console.log(lookup, data);
+
+        chart = new Chart(ctx, {
+          type: "line",
+          data: data,
+          options: {
+            scales: {
+              y: {
+                beginAtZero: true,
+              },
+            },
+          },
+        });
+      };
+      render();
+    </script>
+  </body>
+</html>
